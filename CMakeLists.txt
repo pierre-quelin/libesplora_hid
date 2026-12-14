@@ -26,7 +26,7 @@ target_include_directories(${PROJECT_NAME}
         $<INSTALL_INTERFACE:include>
 )
 
-if ($ENV{BUILD_TARGET} MATCHES "msvc[0-9]+")
+if ($ENV{BUILD_TARGET} MATCHES "msvc(-latest|[0-9]+)")
     add_compile_definitions(NOMINMAX NOGDI)
     set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} /MP")
     if(NOT (MSVC_VERSION LESS 1910))
@@ -54,7 +54,7 @@ elseif($ENV{BUILD_TARGET} STREQUAL "mingw64")
     else()
         target_link_libraries(${PROJECT_NAME} PUBLIC usb-1.0)
     endif()
-elseif($ENV{BUILD_TARGET} MATCHES "msvc[0-9]+")
+elseif($ENV{BUILD_TARGET} MATCHES "msvc(-latest|[0-9]+)")
     target_link_libraries(${PROJECT_NAME} PUBLIC libusb::libusb)
 endif()
 
@@ -68,7 +68,7 @@ install(FILES
         src/esplora/hid/esplora_hid_types.hpp
         DESTINATION ${_DIST_ROOT}/include/esplora/hid)
 
-if ($ENV{BUILD_TARGET} MATCHES "msvc[0-9]+" OR MSVC)
+if ($ENV{BUILD_TARGET} MATCHES "msvc(-latest|[0-9]+)" OR MSVC)
     if(TARGET libusb::libusb)
         get_target_property(_LIBUSB_RUNTIME_DLL libusb::libusb IMPORTED_LOCATION_RELEASE)
         if(NOT _LIBUSB_RUNTIME_DLL OR _LIBUSB_RUNTIME_DLL MATCHES "NOTFOUND")
