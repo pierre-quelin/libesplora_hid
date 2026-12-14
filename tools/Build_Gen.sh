@@ -39,9 +39,9 @@ if [ ! -f CMakeCache.txt ] ; then
     if [ $? -ne 0 ]; then
     exit 1;
     fi
-fi	
+fi
 
-cmake --build . --target libmcp2221a_hid -- -j`nproc`
+cmake --build . --target libesplora_hid -- -j`nproc`
 if [ $? -ne 0 ]; then
    exit 1;
 fi
