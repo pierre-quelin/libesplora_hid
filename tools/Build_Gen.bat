@@ -1,6 +1,6 @@
 @ECHO OFF
 SETLOCAL enabledelayedexpansion
-SET TARGET=libmcp2221a_hid
+SET TARGET=libesplora_hid
 
 REM Construction de l'application
 IF NOT EXIST "%~dp0..\build" MKDIR "%~dp0..\build"
