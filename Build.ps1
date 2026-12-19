@@ -224,51 +224,29 @@ function Invoke-Check {
     New-Item -ItemType Directory -Force -Path $cppcheckDir, $distDir | Out-Null
 
     $msys = if ($env:MSYS2_ROOT) { $env:MSYS2_ROOT } else { "C:\msys64" }
-    $choco = if ($env:ChocolateyInstall) { $env:ChocolateyInstall } else { "C:\ProgramData\chocolatey" }
 
     $cppcheck = $null
-    $msysCppcheck = Join-Path $msys "ucrt64\bin\cppcheck.exe"
-    if (Test-Path $msysCppcheck) {
-        $cppcheck = $msysCppcheck
-    }
-    if (-not $cppcheck -and (Test-Path (Join-Path $choco "lib\cppcheck"))) {
-        $realExe = Get-ChildItem -Path (Join-Path $choco "lib\cppcheck") -Filter "cppcheck.exe" -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
-        if ($realExe) { $cppcheck = $realExe.FullName }
+    foreach ($p in @(
+        "$env:ProgramFiles\Cppcheck\cppcheck.exe",
+        "${env:ProgramFiles(x86)}\Cppcheck\cppcheck.exe",
+        (Join-Path $msys "ucrt64\bin\cppcheck.exe")
+    )) {
+        if ($p -and (Test-Path $p)) { $cppcheck = $p; break }
     }
     if (-not $cppcheck) {
         $cmd = Get-Command cppcheck -ErrorAction SilentlyContinue
         if ($cmd) { $cppcheck = $cmd.Source }
     }
-    if (-not $cppcheck) {
-        foreach ($p in @("$env:ProgramFiles\Cppcheck\cppcheck.exe", "${env:ProgramFiles(x86)}\Cppcheck\cppcheck.exe")) {
-            if ($p -and (Test-Path $p)) { $cppcheck = $p; break }
-        }
-    }
-    if (-not $cppcheck) { throw "cppcheck.exe not found in MSYS2, Chocolatey, PATH or Program Files." }
+    if (-not $cppcheck) { throw "cppcheck.exe not found in Program Files, MSYS2 or PATH." }
 
     $cppcheckBinDir = Split-Path -Parent $cppcheck
     $cfgCandidates = @(
-        (Join-Path (Split-Path -Parent $cppcheckBinDir) "share\Cppcheck\cfg"),
         (Join-Path $cppcheckBinDir "cfg"),
-        (Join-Path $choco "lib\cppcheck\tools\cfg"),
         "$env:ProgramFiles\Cppcheck\cfg",
         "${env:ProgramFiles(x86)}\Cppcheck\cfg",
         (Join-Path $msys "ucrt64\share\Cppcheck\cfg")
     )
     $cppcheckCfgDir = $cfgCandidates | Where-Object { $_ -and (Test-Path (Join-Path $_ "std.cfg")) } | Select-Object -First 1
-    if (-not $cppcheckCfgDir -and (Test-Path (Join-Path $choco "lib\cppcheck"))) {
-        $foundStd = Get-ChildItem -Path (Join-Path $choco "lib\cppcheck") -Filter "std.cfg" -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
-        if ($foundStd) { $cppcheckCfgDir = $foundStd.DirectoryName }
-    }
-
-    # WinLibs/Chocolatey cppcheck resolves ../share/Cppcheck/cfg relative to cppcheck.exe
-    if ($cppcheckCfgDir) {
-        $relShareCfg = Join-Path (Split-Path -Parent $cppcheckBinDir) "share\Cppcheck\cfg"
-        if (-not (Test-Path (Join-Path $relShareCfg "std.cfg"))) {
-            New-Item -ItemType Directory -Force -Path $relShareCfg | Out-Null
-            Copy-Item -Path (Join-Path $cppcheckCfgDir "*") -Destination $relShareCfg -Recurse -Force
-        }
-    }
 
     $cppcheckArgs = @("-j$env:NUMBER_OF_PROCESSORS", "--cppcheck-build-dir=$cppcheckDir")
     if ($presets.Configure -like "mingw64*") {
@@ -304,20 +282,9 @@ function Invoke-Check {
         "--enable=all", "--suppress=missingIncludeSystem", "--inconclusive", "--inline-suppr",
         "--xml", "--xml-version=2"
     )
-    if ($cppcheckCfgDir) {
-        $localCfg = Join-Path $cppcheckDir "cfg"
-        if (-not (Test-Path $localCfg)) {
-            Copy-Item -Path $cppcheckCfgDir -Destination $localCfg -Recurse -Force
-        }
-    }
 
-    Push-Location $cppcheckDir
-    try {
-        & $cppcheck @cppcheckArgs 2> $xmlOut
-        if ($LASTEXITCODE -ne 0) { throw "cppcheck failed ($LASTEXITCODE)" }
-    } finally {
-        Pop-Location
-    }
+    & $cppcheck @cppcheckArgs 2> $xmlOut
+    if ($LASTEXITCODE -ne 0) { throw "cppcheck failed ($LASTEXITCODE)" }
 
     $summaryScript = Join-Path $ToolsDir "CppcheckSummary.py"
     if (Test-Path $summaryScript) {
