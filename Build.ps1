@@ -227,7 +227,11 @@ function Invoke-Check {
     $choco = if ($env:ChocolateyInstall) { $env:ChocolateyInstall } else { "C:\ProgramData\chocolatey" }
 
     $cppcheck = $null
-    if (Test-Path (Join-Path $choco "lib\cppcheck")) {
+    $msysCppcheck = Join-Path $msys "ucrt64\bin\cppcheck.exe"
+    if (Test-Path $msysCppcheck) {
+        $cppcheck = $msysCppcheck
+    }
+    if (-not $cppcheck -and (Test-Path (Join-Path $choco "lib\cppcheck"))) {
         $realExe = Get-ChildItem -Path (Join-Path $choco "lib\cppcheck") -Filter "cppcheck.exe" -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
         if ($realExe) { $cppcheck = $realExe.FullName }
     }
@@ -240,10 +244,11 @@ function Invoke-Check {
             if ($p -and (Test-Path $p)) { $cppcheck = $p; break }
         }
     }
-    if (-not $cppcheck) { throw "cppcheck.exe not found in Chocolatey, PATH or Program Files." }
+    if (-not $cppcheck) { throw "cppcheck.exe not found in MSYS2, Chocolatey, PATH or Program Files." }
 
     $cppcheckBinDir = Split-Path -Parent $cppcheck
     $cfgCandidates = @(
+        (Join-Path (Split-Path -Parent $cppcheckBinDir) "share\Cppcheck\cfg"),
         (Join-Path $cppcheckBinDir "cfg"),
         (Join-Path $choco "lib\cppcheck\tools\cfg"),
         "$env:ProgramFiles\Cppcheck\cfg",
@@ -254,6 +259,15 @@ function Invoke-Check {
     if (-not $cppcheckCfgDir -and (Test-Path (Join-Path $choco "lib\cppcheck"))) {
         $foundStd = Get-ChildItem -Path (Join-Path $choco "lib\cppcheck") -Filter "std.cfg" -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
         if ($foundStd) { $cppcheckCfgDir = $foundStd.DirectoryName }
+    }
+
+    # WinLibs/Chocolatey cppcheck resolves ../share/Cppcheck/cfg relative to cppcheck.exe
+    if ($cppcheckCfgDir) {
+        $relShareCfg = Join-Path (Split-Path -Parent $cppcheckBinDir) "share\Cppcheck\cfg"
+        if (-not (Test-Path (Join-Path $relShareCfg "std.cfg"))) {
+            New-Item -ItemType Directory -Force -Path $relShareCfg | Out-Null
+            Copy-Item -Path (Join-Path $cppcheckCfgDir "*") -Destination $relShareCfg -Recurse -Force
+        }
     }
 
     $cppcheckArgs = @("-j$env:NUMBER_OF_PROCESSORS", "--cppcheck-build-dir=$cppcheckDir")
