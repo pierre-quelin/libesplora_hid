@@ -7,6 +7,91 @@
  * https://opensource.org/license/lgpl-3-0
  */
 
+#if defined(__ANDROID__)
+#include "esplora_hid.hpp"
+
+namespace esplora
+{
+namespace hid
+{
+
+Device::Device() = default;
+Device::~Device() = default;
+Device::Device(Device&&) noexcept = default;
+Device& Device::operator=(Device&&) noexcept = default;
+
+void Device::_setError(Error e, int libusbErr)
+{
+    _lastError     = e;
+    _lastLibusbErr = libusbErr;
+}
+
+const char* Device::lastLibusbErrorName() const
+{
+    return _lastLibusbErr != 0 ? "LIBUSB_ERROR_NOT_SUPPORTED" : "";
+}
+
+int Device::countDevices(std::uint16_t, std::uint16_t) const
+{
+    return 0;
+}
+
+bool Device::_claimInterfaces()
+{
+    return false;
+}
+
+bool Device::openByIndex(std::uint16_t, std::uint16_t, int)
+{
+    _setError(Error::NotConnected, -12);
+    return false;
+}
+
+void Device::close()
+{
+    _handle = nullptr;
+    _epIn   = 0;
+    _epOut  = 0;
+}
+
+bool Device::readRawReport(RawReport&, unsigned int)
+{
+    _setError(Error::NotConnected, -12);
+    return false;
+}
+
+bool Device::readInputReportControl(RawReport&, unsigned int)
+{
+    _setError(Error::NotConnected, -12);
+    return false;
+}
+
+bool Device::decodeInput(const RawReport&, InputSnapshot&) const
+{
+    return false;
+}
+
+bool Device::readInput(InputSnapshot&, unsigned int)
+{
+    _setError(Error::NotConnected, -12);
+    return false;
+}
+
+bool Device::readInputControl(InputSnapshot&, unsigned int)
+{
+    _setError(Error::NotConnected, -12);
+    return false;
+}
+
+bool Device::writeRgb(std::uint8_t, std::uint8_t, std::uint8_t, unsigned int)
+{
+    _setError(Error::NotConnected, -12);
+    return false;
+}
+
+} // namespace hid
+} // namespace esplora
+#else
 #include "esplora/hid/esplora_hid.hpp"
 
 #include <cstring>
@@ -415,3 +500,5 @@ bool Device::writeRgb(std::uint8_t red, std::uint8_t green, std::uint8_t blue, u
 
 } // namespace hid
 } // namespace esplora
+
+#endif // defined(__ANDROID__)
